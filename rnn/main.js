@@ -1,11 +1,11 @@
 // ============================================================
 // main.js — «Рекуррентные сети: числа и блоки»
 // ============================================================
-// Один экран: слева управление, по центру числовая таблица, справа числа
-// и объяснения. Верхних вкладок нет: виды, объяснения и действия собраны
-// в меню правой кнопки мыши.
+// Один экран: слева управление, по центру числовые таблицы, справа числа и
+// объяснения. Верхних вкладок нет: виды и объяснения открывает меню правой
+// кнопки; список объяснений привязан к тому, под чем стоит курсор.
 
-import { MESSAGES, EXPLANATIONS } from "./i18n.js";
+import { MESSAGES, EXPLANATIONS, EXPLANATION_TITLES, FORMULAS, EXPLANATION_KEYS } from "./i18n.js";
 import {
   RecurrentEngine,
   DEFAULT_CONFIG,
@@ -14,7 +14,8 @@ import {
   gateLabels,
   memoryChannelLabel,
 } from "./engine.js";
-import { drawMain, matrixShape, gridLayout } from "./draw.js";
+import { drawView, hitPanel } from "./draw.js";
+import { explanationTarget as targetFor } from "./target.js";
 
 const embedded = document.documentElement.classList.contains("embedded");
 const $ = (id) => document.getElementById(id);
@@ -25,18 +26,19 @@ const engine = new RecurrentEngine(DEFAULT_CONFIG);
 
 let mode = "tape";
 let selectedStep = 0;
-let hoverStep = null;
-let playing = false;
-let stepsPerFrame = 2;
+let focus = null; // { panelId, row, col } — что выбрано на холсте
+let layout = null; // последняя раскладка панелей
 let inspectorView = "numbers"; // numbers | explanation
 let explanationKey = "cellLstm";
-let lastPaint = 0;
-let lastFrame = 0;
-let lastHeaderStep = -1;
-// Настройки отображения: что показывать в таблице и в инспекторе.
+let builtExplanation = null; // для какого ключа собрано объяснение
+let playing = false;
+let stepsPerFrame = 2;
 let showNumbers = true;
 let showMemory = true;
 let showHighlight = true;
+let lastPaint = 0;
+let lastFrame = 0;
+let lastHeaderStep = -1;
 
 const MODES = [
   { id: "tape", labelKey: "modeTape" },
@@ -47,36 +49,6 @@ const MODES = [
   { id: "vectors", labelKey: "modeVectors" },
   { id: "curves", labelKey: "modeCurves" },
 ];
-
-const EXPLANATION_KEYS = [
-  "cellRnn", "cellLstm", "cellGru", "bptt", "gates", "cellState", "hiddenState",
-  "vanish", "clip", "adam", "forgetBias", "window", "wxh", "whh", "horizon",
-  "batch", "decay", "noise", "schedule", "softmax", "mask",
-];
-
-const FORMULAS = {
-  cellRnn: "hₜ = tanh(W_xh·xₜ + W_hh·hₜ₋₁ + b)",
-  cellLstm: "cₜ = fₜ ⊙ cₜ₋₁ + iₜ ⊙ gₜ\nhₜ = oₜ ⊙ tanh(cₜ)",
-  cellGru: "hₜ = (1 − zₜ) ⊙ hₜ₋₁ + zₜ ⊙ gₜ\ngₜ = tanh(W_g·xₜ + W_g'·(rₜ ⊙ hₜ₋₁))",
-  bptt: "∂hₜ/∂hₜ₋₁ = diag(φ′(hₜ₋₁))·W_hh",
-  gates: "fₜ = σ(W_f·[hₜ₋₁, xₜ] + b_f)\niₜ = σ(W_i·[hₜ₋₁, xₜ] + b_i)\noₜ = σ(W_o·[hₜ₋₁, xₜ] + b_o)",
-  cellState: "cₜ = fₜ ⊙ cₜ₋₁ + iₜ ⊙ gₜ",
-  hiddenState: "hₜ = oₜ ⊙ tanh(cₜ)",
-  vanish: "∏ₖ ∂hₜ/∂hₜ₋ₖ ≤ (1 − tanh²h)ᵀ",
-  clip: "g ← g · min(1, c / ‖g‖)",
-  adam: "m ← β₁m + (1−β₁)g\nv ← β₂v + (1−β₂)g²\nθ ← θ − lr·m̂/(√v̂ + ε)",
-  forgetBias: "b_f = 1 ⇒ fₜ ≈ σ(1) ≈ 0,73",
-  window: "L = min(T, окно BPTT)",
-  wxh: "hₜ = φ(W_xh·xₜ + W_hh·hₜ₋₁ + b)",
-  whh: "∂hₜ/∂hₜ₋₁ = diag(φ′)·W_hh",
-  horizon: "Iₜ = ‖Δhₜ‖ / ε",
-  batch: "g = (1/B)·Σᵢ ∇Lᵢ",
-  decay: "g ← g + λ·W",
-  noise: "g ← g + σ·ε",
-  schedule: "lrₜ = lr₀·½(1 + cos(πt/T))",
-  softmax: "p = softmax(W_y·h + b_y)\nL = −ln p(цель)",
-  mask: "L = −Σₜ maskₜ·ln pₜ(цельₜ)",
-};
 
 const PRESETS = {
   vanish: {
@@ -107,7 +79,6 @@ const PRESETS = {
 };
 let activePreset = "lstm";
 
-// Описание параметров панели: как показывать и что делать при изменении.
 const PARAMS = [
   { key: "hidden", type: "range", min: 2, max: 48, step: 2, digits: 0, rebuild: true },
   { key: "seqLen", type: "range", min: 4, max: 24, step: 1, digits: 0, rebuild: true },
@@ -146,7 +117,7 @@ function setLocale(next) {
   paint();
 }
 
-// ===================== Панели =====================
+// ===================== Панели управления =====================
 
 function buildPresets() {
   const box = $("presetList");
@@ -214,7 +185,8 @@ function paramValue(key, def) {
 function buildParams() {
   const box = $("params");
   box.innerHTML = "";
-  for (const def of PARAMS) {    const wrap = document.createElement("div");
+  for (const def of PARAMS) {
+    const wrap = document.createElement("div");
     wrap.className = "param";
     const label = document.createElement("label");
     const name = document.createElement("span");
@@ -279,25 +251,22 @@ function buildParams() {
   }
 }
 
-/** Переключатели отображения: числа в ячейках, состояние ячейки, выделение шага. */
 function buildDisplayChecks() {
   const box = $("displayChecks");
   box.innerHTML = "";
   const items = [
-    { key: "showNumbers", label: M.showNumbers },
-    { key: "showMemory", label: M.showMemory },
-    { key: "showHighlight", label: M.showHighlight },
+    { key: "showNumbers", label: M.showNumbers, get: () => showNumbers, set: (v) => { showNumbers = v; } },
+    { key: "showMemory", label: M.showMemory, get: () => showMemory, set: (v) => { showMemory = v; } },
+    { key: "showHighlight", label: M.showHighlight, get: () => showHighlight, set: (v) => { showHighlight = v; } },
   ];
   for (const item of items) {
     const label = document.createElement("label");
     label.className = "check";
     const input = document.createElement("input");
     input.type = "checkbox";
-    input.checked = item.key === "showNumbers" ? showNumbers : item.key === "showMemory" ? showMemory : showHighlight;
+    input.checked = item.get();
     input.addEventListener("change", () => {
-      if (item.key === "showNumbers") showNumbers = input.checked;
-      else if (item.key === "showMemory") showMemory = input.checked;
-      else showHighlight = input.checked;
+      item.set(input.checked);
       paint();
     });
     const span = document.createElement("span");
@@ -309,7 +278,8 @@ function buildDisplayChecks() {
 
 function syncRunControls() {
   const box = $("runParams");
-  box.innerHTML = "";  const wrap = document.createElement("div");
+  box.innerHTML = "";
+  const wrap = document.createElement("div");
   wrap.className = "param";
   const label = document.createElement("label");
   const name = document.createElement("span");
@@ -338,6 +308,7 @@ function afterModelChange() {
   buildParams();
   engine.inspect();
   selectedStep = 0;
+  focus = null;
   paint();
 }
 
@@ -347,6 +318,7 @@ function applyPreset(id) {
   engine.config = { ...engine.config };
   engine.reset();
   selectedStep = 0;
+  focus = null;
   buildPresets();
   buildSegments();
   buildParams();
@@ -408,7 +380,7 @@ function paintStatus(last) {
   postHeader();
 }
 
-/** Простое описание текущего шага — без терминов, для понимания происходящего. */
+/** Простое описание текущего шага — без терминов. */
 function plainSummary(last, step) {
   const s = last.states[step];
   const parts = [];
@@ -438,15 +410,11 @@ function plainSummary(last, step) {
 /** Числа выбранного шага: векторы h и c, ворота, выход, метрики. */
 function paintNumbers() {
   const body = $("inspectorBody");
-  body.innerHTML = "";
   const last = engine.last;
   $("inspTitle").textContent = M.inspector;
   if (!last) {
     $("inspBadge").textContent = "—";
-    const p = document.createElement("p");
-    p.className = "hint";
-    p.textContent = M.statusNoData;
-    body.append(p);
+    body.innerHTML = `<p class="plain">${M.statusNoData}</p>`;
     return;
   }
   const T = last.states.length;
@@ -463,7 +431,6 @@ function paintNumbers() {
     body.append(sec);
     return sec;
   };
-
   const kv = (parent, key, value) => {
     const row = document.createElement("div");
     row.className = "kv";
@@ -474,45 +441,33 @@ function paintNumbers() {
     row.append(a, b);
     parent.append(row);
   };
+  const vector = (parent, values, prefix) => {
+    const grid = document.createElement("div");
+    grid.className = "num-grid";
+    values.forEach((v, j) => {
+      const cell = document.createElement("div");
+      cell.className = "num-cell";
+      cell.textContent = fmt(v, 3);
+      const tag = document.createElement("span");
+      tag.textContent = `${prefix}${j}`;
+      cell.append(tag);
+      grid.append(cell);
+    });
+    parent.append(grid);
+  };
 
-  // Простое объяснение текущего шага.
+  body.innerHTML = "";
   const plain = section(M.summaryTitle);
   const p = document.createElement("p");
   p.className = "plain";
   p.textContent = plainSummary(last, step);
   plain.append(p);
 
-  // Вектор h.
   const hSec = section(M.vectorH);
-  const hGrid = document.createElement("div");
-  hGrid.className = "num-grid";
-  for (let j = 0; j < s.h.length; j++) {
-    const cell = document.createElement("div");
-    cell.className = "num-cell";
-    cell.textContent = fmt(s.h[j], 3);
-    const tag = document.createElement("span");
-    tag.textContent = `h${j}`;
-    cell.append(tag);
-    hGrid.append(cell);
-  }
-  hSec.append(hGrid);
-
-  // Вектор c.
+  vector(hSec, s.h, "h");
   const cSec = section(M.vectorC);
-  const cGrid = document.createElement("div");
-  cGrid.className = "num-grid";
-  for (let j = 0; j < s.c.length; j++) {
-    const cell = document.createElement("div");
-    cell.className = "num-cell";
-    cell.textContent = fmt(s.c[j], 3);
-    const tag = document.createElement("span");
-    tag.textContent = `c${j}`;
-    cell.append(tag);
-    cGrid.append(cell);
-  }
-  cSec.append(cGrid);
+  vector(cSec, s.c, "c");
 
-  // Ворота.
   const gSec = section(M.gates);
   const gl = gateLabels(engine.config.cell, locale);
   for (const [key, arr] of Object.entries(s.gates)) {
@@ -523,7 +478,6 @@ function paintNumbers() {
   }
   kv(gSec, memoryChannelLabel(engine.config.cell, locale), fmt(Math.sqrt(s.c.reduce((a, v) => a + v * v, 0)), 3));
 
-  // Выход.
   const oSec = section(M.output);
   const vocab = last.sample.vocab;
   const pairs = vocab
@@ -536,20 +490,13 @@ function paintNumbers() {
     const name = document.createElement("span");
     name.className = "prob-name";
     name.textContent = item.target ? `● ${item.sym}` : item.sym;
-    const track = document.createElement("div");
-    track.className = "prob-track";
-    const fill = document.createElement("div");
-    fill.className = "prob-fill";
-    fill.style.width = `${Math.round(item.p * 100)}%`;
-    track.append(fill);
     const val = document.createElement("span");
     val.className = "prob-val";
     val.textContent = `${Math.round(item.p * 100)}%`;
-    row.append(name, track, val);
+    row.append(name, val);
     oSec.append(row);
   }
 
-  // Метрики шага.
   const mSec = section(`${M.inspectorStep} ${step}`);
   kv(mSec, M.summaryInput, last.sample.inputSymbols[step] ?? "—");
   kv(mSec, M.metricTarget, last.sample.targetSymbols[step] ?? "—");
@@ -559,21 +506,26 @@ function paintNumbers() {
   kv(mSec, M.bptt, last.bpttStart > 0 ? `${last.bpttStart}…${T - 1}` : `${T} (весь)`);
 }
 
-/** Объяснение блока: текст, формула и переходы к соседним объяснениям. */
+/** Объяснение: текст, формула и список всех объяснений. */
 function paintExplanation() {
   const body = $("inspectorBody");
-  body.innerHTML = "";
   const dict = EXPLANATIONS[locale];
   $("inspTitle").textContent = M.explanation;
   $("inspBadge").textContent = "";
+  // Блок объяснения перестраивается только при смене темы: иначе кнопки
+  // рассыпаются между кадрами и по ним нельзя нажать.
+  if (builtExplanation === explanationKey) return;
+  builtExplanation = explanationKey;
+
+  body.innerHTML = "";
   const wrap = document.createElement("div");
   wrap.className = "expl";
   const h = document.createElement("h4");
   h.textContent = explanationTitle(explanationKey);
   wrap.append(h);
-  const p = document.createElement("div");
-  p.textContent = dict[explanationKey] || "";
-  wrap.append(p);
+  const text = document.createElement("div");
+  text.textContent = dict[explanationKey] || "";
+  wrap.append(text);
   if (FORMULAS[explanationKey]) {
     const f = document.createElement("code");
     f.className = "formula";
@@ -582,43 +534,18 @@ function paintExplanation() {
   }
   body.append(wrap);
 
-  const row = document.createElement("div");
-  row.className = "expl-row";
+  const list = document.createElement("div");
+  list.className = "expl-list";
   for (const key of EXPLANATION_KEYS) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "expl-btn" + (key === explanationKey ? " active" : "");
+    b.dataset.explanation = key;
     b.textContent = explanationTitle(key);
-    b.addEventListener("click", () => {
-      explanationKey = key;
-      inspectorView = "explanation";
-      paint();
-    });
-    row.append(b);
+    list.append(b);
   }
-  body.append(row);
+  body.append(list);
 }
-
-const EXPLANATION_TITLES = {
-  ru: {
-    cellRnn: "Ячейка РНС", cellLstm: "Ячейка LSTM", cellGru: "Ячейка GRU",
-    bptt: "Обратный проход", gates: "Ворота", cellState: "Состояние ячейки",
-    hiddenState: "Скрытое состояние", vanish: "Исчезающий градиент", clip: "Отсечение",
-    adam: "Adam", forgetBias: "Смещение забывания", window: "Окно BPTT",
-    wxh: "Матрица W_xh", whh: "Матрица W_hh", horizon: "Горизонт памяти",
-    batch: "Пакет", decay: "Штраф веса", noise: "Шум градиента",
-    schedule: "Расписание скорости", softmax: "Выход и потеря", mask: "Маска потери",
-  },
-  en: {
-    cellRnn: "RNN cell", cellLstm: "LSTM cell", cellGru: "GRU cell",
-    bptt: "Backward pass", gates: "Gates", cellState: "Cell state",
-    hiddenState: "Hidden state", vanish: "Vanishing gradient", clip: "Clipping",
-    adam: "Adam", forgetBias: "Forget bias", window: "BPTT window",
-    wxh: "Matrix W_xh", whh: "Matrix W_hh", horizon: "Memory horizon",
-    batch: "Batch", decay: "Weight decay", noise: "Gradient noise",
-    schedule: "Rate schedule", softmax: "Output and loss", mask: "Loss mask",
-  },
-};
 
 function explanationTitle(key) {
   return (EXPLANATION_TITLES[locale] || EXPLANATION_TITLES.ru)[key] || key;
@@ -627,23 +554,28 @@ function explanationTitle(key) {
 function paint() {
   const last = engine.last;
   paintStatus(last);
-  drawMain($("cvMain"), {
+  layout = drawView($("cvMain"), {
     mode,
     engine,
     last,
     step: selectedStep,
-    cell: engine.config.cell,
-    showMemory,
-    showNumbers,
-    showHighlight,
     locale,
     M,
+    showNumbers,
+    showMemory,
+    showHighlight,
+    focus: showHighlight === false ? null : focus,
   });
   if (inspectorView === "explanation") paintExplanation();
   else paintNumbers();
 }
 
 // ===================== Меню правой кнопки =====================
+
+/** Какие объяснения относятся к тому, что под курсором. */
+function explanationTarget(hit) {
+  return targetFor(hit, { M, cell: engine.config.cell, task: engine.config.task });
+}
 
 function menuItem(label, onClick, active = false) {
   const b = document.createElement("button");
@@ -670,7 +602,7 @@ function menuSeparator() {
   return sep;
 }
 
-function openMenu(x, y) {
+function openMenu(x, y, hit) {
   const menu = $("ctxMenu");
   menu.innerHTML = "";
   menu.append(menuGroup(M.menuShow));
@@ -678,26 +610,49 @@ function openMenu(x, y) {
     menu.append(menuItem(M[m.labelKey], () => setMode(m.id), mode === m.id));
   }
   menu.append(menuSeparator());
-  menu.append(menuGroup(M.menuNumbers));
-  menu.append(menuItem(M.menuCopyStep, () => copyStepNumbers()));
-  menu.append(menuItem(M.menuCopyMatrix, () => copyTable()));
-  menu.append(menuSeparator());
-  menu.append(menuGroup(M.menuExplain));
-  const explGrid = document.createElement("div");
-  explGrid.className = "ctx-grid";
-  for (const key of EXPLANATION_KEYS) {
-    explGrid.append(menuItem(explanationTitle(key), () => {
+
+  const target = explanationTarget(hit);
+  menu.append(menuGroup(target.title ? `${M.menuExplainTarget} ${target.title}` : M.menuExplain));
+  for (const key of target.keys) {
+    if (!EXPLANATION_KEYS.includes(key)) continue;
+    menu.append(menuItem(explanationTitle(key), () => {
       explanationKey = key;
       inspectorView = "explanation";
+      builtExplanation = null;
       paint();
     }));
   }
-  menu.append(explGrid);
+  menu.append(menuItem(M.menuAllExplanations, () => {
+    inspectorView = "explanation";
+    builtExplanation = null;
+    paint();
+  }));
+
+  menu.append(menuSeparator());
+  menu.append(menuGroup(M.menuNumbers));
+  menu.append(menuItem(M.menuCopyStep, () => copyStepNumbers()));
+  menu.append(menuItem(M.menuCopyMatrix, () => copyTable(hit)));
+
   menu.append(menuSeparator());
   menu.append(menuGroup(M.menuActions));
-  if (hoverStep !== null) menu.append(menuItem(M.menuPin, () => { selectedStep = hoverStep; paint(); }));
-  menu.append(menuItem(M.menuUnpin, () => { selectedStep = 0; paint(); }));
-  menu.append(menuItem(M.menuReset, () => { engine.reset(); engine.inspect(); paint(); }));
+  if (hit && hit.panel && hit.panel.axis === "steps" && hit.row !== null) {
+    menu.append(menuItem(M.menuPin, () => {
+      selectedStep = hit.row;
+      focus = { panelId: hit.panel.id, row: hit.row, col: hit.col };
+      paint();
+    }));
+  }
+  menu.append(menuItem(M.menuUnpin, () => {
+    selectedStep = 0;
+    focus = null;
+    paint();
+  }));
+  menu.append(menuItem(M.menuReset, () => {
+    engine.reset();
+    engine.inspect();
+    focus = null;
+    paint();
+  }));
   menu.append(menuItem(M.menuExport, () => exportModel()));
   menu.append(menuItem(M.menuImport, () => importModel()));
 
@@ -705,8 +660,8 @@ function openMenu(x, y) {
   const wrap = $("canvasWrap").getBoundingClientRect();
   const w = menu.offsetWidth;
   const h = menu.offsetHeight;
-  menu.style.left = `${Math.min(Math.max(4, x), wrap.width - w - 4)}px`;
-  menu.style.top = `${Math.min(Math.max(4, y), wrap.height - h - 4)}px`;
+  menu.style.left = `${Math.min(Math.max(4, x), Math.max(4, wrap.width - w - 4))}px`;
+  menu.style.top = `${Math.min(Math.max(4, y), Math.max(4, wrap.height - h - 4))}px`;
 }
 
 function closeMenu() {
@@ -714,9 +669,7 @@ function closeMenu() {
 }
 
 function copyText(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text);
-  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text);
 }
 
 function copyStepNumbers() {
@@ -738,31 +691,21 @@ function copyStepNumbers() {
   copyText(JSON.stringify(payload, null, 2));
 }
 
-function copyTable() {
+function copyTable(hit) {
   const last = engine.last;
   if (!last) return;
+  const panel = hit && hit.panel;
   const rows = [];
-  if (mode === "tape") {
-    rows.push(["нейрон", ...last.states.map((s) => `h@${s.t}`)]);
-    for (let j = 0; j < last.states[0].h.length; j++) {
-      rows.push([`h${j}`, ...last.states.map((s) => s.h[j].toFixed(6))]);
-    }
-  } else if (mode === "gates") {
-    const keys = Object.keys(last.states[0].gates).filter((k) => k !== "c");
-    rows.push(["ворота", ...last.states.map((s) => `t${s.t}`)]);
-    for (const key of keys) {
-      rows.push([key, ...last.states.map((s) => {
-        let mean = 0;
-        const arr = s.gates[key];
-        for (let j = 0; j < arr.length; j++) mean += arr[j];
-        return (mean / arr.length).toFixed(6);
-      })]);
-    }
-  } else if (mode === "wxh" || mode === "whh") {
-    const m = engine.matrix(mode === "wxh" ? "Wxh" : "Whh");
-    rows.push(["строка", ...Array.from({ length: m.cols }, (_, j) => `c${j}`)]);
-    for (let r = 0; r < m.rows; r++) {
-      rows.push([`r${r}`, ...Array.from(m.data.slice(r * m.cols, (r + 1) * m.cols)).map((v) => v.toFixed(6))]);
+  if (panel && panel.kind === "matrix" || panel && panel.kind === "text") {
+    rows.push(["", ...(panel.colLabels ?? [])].map(String));
+    for (let r = 0; r < panel.rows; r++) {
+      const label = panel.rowLabels ? String(panel.rowLabels[r]) : String(r);
+      const values = [];
+      for (let c = 0; c < panel.cols; c++) {
+        const v = panel.get(r, c);
+        values.push(typeof v === "number" ? v.toFixed(6) : String(v));
+      }
+      rows.push([label, ...values]);
     }
   } else {
     rows.push(["шаг", ...last.states.map((s) => `t${s.t}`)]);
@@ -807,34 +750,16 @@ function importModel() {
   input.click();
 }
 
-// ===================== Режимы и шаги =====================
+// ===================== Виды и шаги =====================
 
 function setMode(next) {
   mode = next;
+  focus = null;
   paint();
 }
 
 function stepCount() {
   return engine.last ? engine.last.states.length : 0;
-}
-
-/** Попадание курсора в таблицу: столбец — шаг, строка — нейрон. */
-function hitTest(event) {
-  const canvas = $("cvMain");
-  const rect = canvas.getBoundingClientRect();
-  const view = { mode, engine, last: engine.last, cell: engine.config.cell, showMemory };
-  const shape = matrixShape(view);
-  if (!shape) return null;
-  const layout = gridLayout(canvas, view);
-  const x = event.clientX - rect.left;
-  const y = event.clientY - rect.top;
-  if (x < layout.gridX || y < layout.gridY) return null;
-  const col = Math.floor((x - layout.gridX) / layout.cellW);
-  const row = Math.floor((y - layout.gridY) / layout.cellH);
-  if (col < 0 || col >= shape.cols || row < 0 || row >= shape.rows) return null;
-  // Матрицы весов устроены иначе: там столбцы — не шаги.
-  const isTime = mode === "tape" || mode === "gates" || mode === "metrics";
-  return { col, row, isTime };
 }
 
 // ===================== События =====================
@@ -860,33 +785,43 @@ $("btnReset").addEventListener("click", () => {
   $("btnRun").textContent = M.run;
   engine.reset();
   engine.inspect();
+  focus = null;
   paint();
 });
 
 const canvas = $("cvMain");
 canvas.addEventListener("contextmenu", (e) => {
   e.preventDefault();
-  const hit = hitTest(e);
-  hoverStep = hit && hit.isTime ? hit.col : null;
   const rect = canvas.getBoundingClientRect();
-  openMenu(e.clientX - rect.left, e.clientY - rect.top);
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const hit = layout ? hitPanel(layout, x, y) : null;
+  if (hit && hit.inside && hit.panel.axis === "steps") selectedStep = hit.row;
+  focus = hit && hit.inside ? { panelId: hit.panel.id, row: hit.row, col: hit.col } : null;
+  openMenu(x, y, hit);
+  paint();
 });
-canvas.addEventListener("mousemove", (e) => {
-  const hit = hitTest(e);
-  hoverStep = hit && hit.isTime ? hit.col : null;
-});
-canvas.addEventListener("mouseleave", () => { hoverStep = null; });
 canvas.addEventListener("click", (e) => {
-  const hit = hitTest(e);
-  if (!hit) return;
-  if (hit.isTime) {
-    selectedStep = hit.col;
-    paint();
-  }
+  const rect = canvas.getBoundingClientRect();
+  const hit = layout ? hitPanel(layout, e.clientX - rect.left, e.clientY - rect.top) : null;
+  if (!hit || !hit.inside) return;
+  if (hit.panel.axis === "steps") selectedStep = hit.row;
+  focus = { panelId: hit.panel.id, row: hit.row, col: hit.col };
+  paint();
 });
 document.addEventListener("click", (e) => {
   if (!$("ctxMenu").hidden && !e.target.closest(".ctx-menu")) closeMenu();
 });
+// Кнопки объяснений: делегирование, поэтому перестройка панели им не мешает.
+$("inspectorBody").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-explanation]");
+  if (!btn) return;
+  explanationKey = btn.dataset.explanation;
+  inspectorView = "explanation";
+  builtExplanation = null;
+  paint();
+});
+
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
   if (e.code === "Space") {
@@ -903,6 +838,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === "f" || e.key === "F" || e.key === "а" || e.key === "А") {
     inspectorView = inspectorView === "explanation" ? "numbers" : "explanation";
+    builtExplanation = null;
     paint();
     return;
   }
@@ -915,7 +851,6 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("resize", () => paint());
 
-// Каталог может прислать команду вкладки — поддерживаем общий вид.
 if (embedded) {
   window.addEventListener("message", (e) => {
     if (e.origin !== location.origin || e.source !== window.parent) return;
@@ -944,7 +879,6 @@ function loop(now) {
 // Первый кадр: немного обучаем модель, чтобы числа и графики были не пустыми.
 setLocale("ru");
 
-// Ссылки на конкретный вид и объяснение: rnn.html?mode=whh&explain=vanish
 const query = location.search || "";
 const modeParam = /[?&]mode=([a-z]+)/.exec(query);
 if (modeParam && MODES.some((m) => m.id === modeParam[1])) mode = modeParam[1];
