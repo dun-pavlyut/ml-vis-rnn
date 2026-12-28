@@ -1,0 +1,323 @@
+// ============================================================
+// i18n.js — двуязычные подписи и объяснения страницы рекуррентных сетей
+// ============================================================
+
+export const MESSAGES = {
+  ru: {
+    title: "Рекуррентные сети: числа и блоки",
+    subtitle: "RNN · LSTM · GRU · BPTT",
+    lang: "Язык",
+    experiments: "Опыты",
+    display: "Отображение",
+    showNumbers: "Числа в ячейках",
+    showMemory: "Состояние ячейки c",
+    showHighlight: "Выделять выбранный шаг",
+    summaryTitle: "Что происходит",
+    summaryInput: "На входе",
+    summaryWait: "Ожидаем",
+    summaryAnswer: "ответ сети",
+    summaryRight: "верно",
+    summaryWrong: "неверно",
+    summaryNoTarget: "На этом шаге ответа пока нет — он появится позже.",
+    summaryDelay: "Чтобы ответить, сети нужно удержать символ из начала строки столько шагов, сколько задано задержкой.",
+    summaryParity: "Ответ — чётность всех прочитанных битов, поэтому нужно помнить весь префикс строки.",
+    summaryFirst: "Ответ появится только в конце строки: сети нужно запомнить самый первый символ.",
+    summaryCounter: "Ответ — число единиц по модулю 4: внутри сети живёт счётчик.",
+    summaryLanguage: "Сеть предсказывает следующую букву по уже прочитанному тексту.",
+    summaryKeeps: "Начало строки ещё держится в состоянии.",
+    summaryForgets: "Начало строки почти забыто.",
+    summaryWeak: "След начала строки стал слабым.",
+    cell: "Ячейка",
+    task: "Задача",
+    params: "Параметры",
+    run: "Пуск",
+    pause: "Пауза",
+    step: "Шаг",
+    reset: "Сброс",
+    stepsPerFrame: "Шагов за кадр",
+    hidden: "Скрытых нейронов",
+    seqLen: "Длина строки",
+    lag: "Задержка k",
+    bptt: "Окно BPTT",
+    lr: "Скорость обучения",
+    clip: "Отсечение градиента",
+    batch: "Примеров в пакете",
+    weightDecay: "Штраф веса",
+    gradNoise: "Шум градиента",
+    schedule: "Расписание скорости",
+    scheduleSteps: "Длина расписания",
+    optimizer: "Оптимизатор",
+    activation: "Активация",
+    forgetBias: "Смещение забывания",
+    seed: "Зерно",
+    constant: "постоянная",
+    cosine: "косинус",
+    statusStep: "Шаг",
+    statusLoss: "Потеря",
+    statusAcc: "Точность",
+    statusNorm: "Норма градиента",
+    statusHorizon: "Горизонт памяти",
+    statusVanish: "Затухание",
+    statusNoData: "Нажмите «Пуск» или «Шаг», чтобы запустить обучение",
+    modeTape: "Лента состояния h (матрица «нейрон × шаг»)",
+    modeGates: "Ворота по шагам (матрица «ворота × шаг»)",
+    modeWxh: "Матрица входных весов W_xh",
+    modeWhh: "Матрица рекуррентных весов W_hh",
+    modeMetrics: "Метрики по шагам",
+    modeVectors: "Векторы h и c выбранного шага",
+    modeCurves: "Потери, точность и норма градиента",
+    hintRightClick: "Правая кнопка — меню видов и объяснений",
+    tapeLegend: "цвет: −0,6 … +0,6 (значение состояния)",
+    metricLoss: "потеря",
+    metricPred: "предсказание",
+    metricTarget: "цель",
+    metricDh: "‖∂L/∂h‖",
+    metricH: "‖h‖",
+    metricC: "‖c‖",
+    legendLoss: "потеря",
+    legendGrad: "норма градиента",
+    legendAcc: "точность",
+    inspector: "Числа",
+    inspectorStep: "Шаг",
+    vectorH: "Скрытое состояние h",
+    vectorC: "Состояние ячейки c",
+    gates: "Ворота (среднее по нейронам)",
+    output: "Выход: вероятности символов",
+    influence: "Влияние первого символа",
+    explanation: "Объяснение",
+    menuShow: "Показать",
+    menuNumbers: "Числа",
+    menuExplain: "Объяснить",
+    menuActions: "Действия",
+    menuCopyStep: "Скопировать числа шага",
+    menuCopyMatrix: "Скопировать текущую таблицу",
+    menuPin: "Закрепить шаг под курсором",
+    menuUnpin: "Открепить шаг",
+    menuReset: "Сбросить модель",
+    menuExport: "Сохранить модель в файл",
+    menuImport: "Загрузить модель из файла",
+    copied: "Скопировано",
+    noStep: "Шаг не выбран",
+    cells: { rnn: "Простая РНС", lstm: "LSTM", gru: "GRU" },
+    tasks: {
+      delay: "Задержка",
+      parity: "Чётность",
+      first: "Первый символ",
+      counter: "Счётчик импульсов",
+      language: "Языковая модель",
+    },
+    presets: [
+      { id: "vanish", label: "Исчезающий градиент" },
+      { id: "lstm", label: "Долгая память" },
+      { id: "gru", label: "Компактная память" },
+      { id: "counter", label: "Внутренний счётчик" },
+      { id: "language", label: "Модель текста" },
+    ],
+  },
+  en: {
+    title: "Recurrent networks: numbers and blocks",
+    subtitle: "RNN · LSTM · GRU · BPTT",
+    lang: "Language",
+    experiments: "Experiments",
+    display: "Display",
+    showNumbers: "Numbers in cells",
+    showMemory: "Cell state c",
+    showHighlight: "Highlight the selected step",
+    summaryTitle: "What is happening",
+    summaryInput: "Input",
+    summaryWait: "Expected",
+    summaryAnswer: "network answer",
+    summaryRight: "correct",
+    summaryWrong: "incorrect",
+    summaryNoTarget: "There is no answer at this step yet — it comes later.",
+    summaryDelay: "To answer, the network must hold the symbol from the beginning for as many steps as the delay says.",
+    summaryParity: "The answer is the parity of all bits read, so the whole prefix must be remembered.",
+    summaryFirst: "The answer appears only at the end: the network must remember the very first symbol.",
+    summaryCounter: "The answer is the number of ones modulo 4: a counter lives inside the network.",
+    summaryLanguage: "The network predicts the next letter from the text already read.",
+    summaryKeeps: "The beginning of the sequence is still held in the state.",
+    summaryForgets: "The beginning of the sequence is nearly forgotten.",
+    summaryWeak: "The trace of the beginning has become weak.",
+    cell: "Cell",
+    task: "Task",
+    params: "Settings",
+    run: "Play",
+    pause: "Pause",
+    step: "Step",
+    reset: "Reset",
+    stepsPerFrame: "Steps per frame",
+    hidden: "Hidden units",
+    seqLen: "Sequence length",
+    lag: "Delay k",
+    bptt: "BPTT window",
+    lr: "Learning rate",
+    clip: "Gradient clipping",
+    batch: "Sequences per batch",
+    weightDecay: "Weight decay",
+    gradNoise: "Gradient noise",
+    schedule: "Learning rate schedule",
+    scheduleSteps: "Schedule length",
+    optimizer: "Optimizer",
+    activation: "Activation",
+    forgetBias: "Forget bias",
+    seed: "Seed",
+    constant: "constant",
+    cosine: "cosine",
+    statusStep: "Step",
+    statusLoss: "Loss",
+    statusAcc: "Accuracy",
+    statusNorm: "Gradient norm",
+    statusHorizon: "Memory horizon",
+    statusVanish: "Vanishing",
+    statusNoData: "Press Play or Step to start training",
+    modeTape: "State tape h (matrix «unit × step»)",
+    modeGates: "Gates over steps (matrix «gate × step»)",
+    modeWxh: "Input weight matrix W_xh",
+    modeWhh: "Recurrent weight matrix W_hh",
+    modeMetrics: "Metrics over steps",
+    modeVectors: "Vectors h and c of the selected step",
+    modeCurves: "Loss, accuracy and gradient norm",
+    hintRightClick: "Right click — views and explanations",
+    tapeLegend: "colour: −0.6 … +0.6 (state value)",
+    metricLoss: "loss",
+    metricPred: "prediction",
+    metricTarget: "target",
+    metricDh: "‖∂L/∂h‖",
+    metricH: "‖h‖",
+    metricC: "‖c‖",
+    legendLoss: "loss",
+    legendGrad: "gradient norm",
+    legendAcc: "accuracy",
+    inspector: "Numbers",
+    inspectorStep: "Step",
+    vectorH: "Hidden state h",
+    vectorC: "Cell state c",
+    gates: "Gates (mean over units)",
+    output: "Output: symbol probabilities",
+    influence: "Influence of the first symbol",
+    explanation: "Explanation",
+    menuShow: "Show",
+    menuNumbers: "Numbers",
+    menuExplain: "Explain",
+    menuActions: "Actions",
+    menuCopyStep: "Copy the numbers of the step",
+    menuCopyMatrix: "Copy the current table",
+    menuPin: "Pin the step under the cursor",
+    menuUnpin: "Unpin the step",
+    menuReset: "Reset the model",
+    menuExport: "Save the model to a file",
+    menuImport: "Load a model from a file",
+    copied: "Copied",
+    noStep: "No step selected",
+    cells: { rnn: "Vanilla RNN", lstm: "LSTM", gru: "GRU" },
+    tasks: {
+      delay: "Delay",
+      parity: "Parity",
+      first: "First symbol",
+      counter: "Pulse counter",
+      language: "Language model",
+    },
+    presets: [
+      { id: "vanish", label: "Vanishing gradient" },
+      { id: "lstm", label: "Long memory" },
+      { id: "gru", label: "Compact memory" },
+      { id: "counter", label: "Internal counter" },
+      { id: "language", label: "Text model" },
+    ],
+  },
+};
+
+/**
+ * Объяснения блоков и величин. Формулы записаны в виде текста с юникодом:
+ * страница автономная, подключать библиотеку формул незачем.
+ */
+export const EXPLANATIONS = {
+  ru: {
+    cellRnn:
+      "Простая рекуррентная ячейка. hₜ = tanh(W_xh·xₜ + W_hh·hₜ₋₁ + b). Всё прошлое сжимается в один вектор h; произведение матриц по шагам быстро затухает, поэтому дальние события сеть не помнит.",
+    cellLstm:
+      "LSTM держит два вектора: состояние ячейки c и видимое состояние h. cₜ = fₜ ⊙ cₜ₋₁ + iₜ ⊙ gₜ, hₜ = oₜ ⊙ tanh(cₜ). Обновление c — умножение на ворота, поэтому значение может жить в c десятки шагов, не проходя через tanh.",
+    cellGru:
+      "GRU: один вектор состояния и три ворот. hₜ = (1 − zₜ) ⊙ hₜ₋₁ + zₜ ⊙ gₜ, gₜ = tanh(W_g·xₜ + W_g'·(rₜ ⊙ hₜ₋₁)). Ворота z решают, сколько старого оставить, r — какую часть прошлого читать.",
+    bptt:
+      "Обратное распространение через время: ошибка шага t приходит в hₜ, затем по цепочке ∂hₜ/∂hₜ₋₁ = diag(φ′(hₜ₋₁))·W_hh. Окно BPTT обрезает цепочку: короткое окно дешевле, но переносит меньше информации назад.",
+    gates:
+      "Ворота LSTM: f — что стереть из памяти, i — что записать, o — что показать наружу. В GRU: z — доля старого состояния, r — доля прошлого состояния во входе. Значения ворота лежат в [0; 1].",
+    cellState:
+      "Состояние ячейки c хранится почти линейно: cₜ = fₜ ⊙ cₜ₋₁ + iₜ ⊙ gₜ. Пока f близко к 1, содержимое c переживает шаги; при f ≈ 0 состояние стирается за один шаг.",
+    hiddenState:
+      "Скрытое состояние h — то, что уходит дальше по сети и в выходной слой. Его норма показывает, насколько состояние наполнено; нулевая норма означает, что сеть «забыла» вход.",
+    vanish:
+      "Исчезающий градиент. Множитель ∂hₜ/∂hₜ₋₁ = 1 − tanh²(hₜ₋₁) ≤ 1; при |h| > 0,7 он уже меньше 0,5, а на десяти шагах произведение меньше 10⁻³. Причины: перенасыщение tanh, длинные последовательности, большая скорость обучения. Средства: LSTM или GRU, положительное смещение забывания, отсечение градиента, меньшая скорость.",
+    clip:
+      "Отсечение градиента: если норма градиента выше порога, весь вектор умножается на порог/норму. Направление не меняется, размер шага ограничен — это защита от взрыва на длинных последовательностях.",
+    adam:
+      "Adam держит для каждого веса две оценки: скользящее среднее градиента m и скользящее среднее квадрата v. Шаг веса равен m/(√v + ε), отсюда масштаб, зависящий от веса; настройка требуется меньше, чем для SGD.",
+    forgetBias:
+      "Смещение забывания — стартовое значение b_f. При b_f = 1 ворота забывания сразу открыты, и градиент проходит по цепочке c почти без затухания. Обычно берут 1,0 или 2,0.",
+    window:
+      "Окно BPTT — сколько последних шагов участвуют в обратном проходе. Окно 1 учит только по последнему шагу (памяти почти нет); полное окно даёт самую длинную память, но требует больше времени и памяти и может дать взрыв градиента.",
+    wxh:
+      "W_xh — входные веса: строки отвечают скрытым нейронам, столбцы — входам (однократный вектор символа). Матрица показывает, как каждый нейрон читает текущий символ.",
+    whh:
+      "W_hh — рекуррентные веса: и строки, и столбцы — скрытые нейроны. Диагональ отвечает за продолжение собственного состояния, дальние элементы — за перенос между разными нейронами.",
+    horizon:
+      "Горизонт памяти измеряется возмущением первого входа: если чувствительность состояния падает ниже 5% начальной, начало строки уже забыто. Для RNN он короткий, для LSTM с открытыми воротами забывания — в разы длиннее.",
+    batch:
+      "Пакет: сколько последовательностей накапливается перед обновлением весов. Больший пакет даёт ровнее градиент, но реже обновления и больше памяти.",
+    decay:
+      "Штраф веса (L2): к градиенту добавляется λ·W. Веса слегка сжимаются, что обычно помогает на коротких данных и сглаживает кривую потерь.",
+    noise:
+      "Шум градиента: к градиенту добавляется случайная величина. Это стохастический градиентный спуск: он помогает выбираться из узких минимумов, но замедляет сходимость.",
+    schedule:
+      "Косинусное расписание плавно уменьшает скорость обучения: сначала модель ищет область, потом дробит шаг и садится в минимум точнее.",
+    softmax:
+      "Выход сети: логиты = W_y·h + b_y, вероятности = softmax(логиты), потеря — перекрёстная энтропия: −ln p(нужного символа).",
+    mask:
+      "Часть позиций не входит в потерь (например, до задержки k): их вклад маскируется, иначе сеть училась бы угадывать ещё не заданную цель.",
+  },
+  en: {
+    cellRnn:
+      "A plain recurrent cell: hₜ = tanh(W_xh·xₜ + W_hh·hₜ₋₁ + b). The whole past is squeezed into one vector h; the product of matrices decays quickly, so distant events are forgotten.",
+    cellLstm:
+      "LSTM keeps two vectors: the cell state c and the visible state h. cₜ = fₜ ⊙ cₜ₋₁ + iₜ ⊙ gₜ, hₜ = oₜ ⊙ tanh(cₜ). Updating c is multiplicative, so a value can live in c for dozens of steps without passing through tanh.",
+    cellGru:
+      "GRU: one state vector and three gates. hₜ = (1 − zₜ) ⊙ hₜ₋₁ + zₜ ⊙ gₜ, gₜ = tanh(W_g·xₜ + W_g'·(rₜ ⊙ hₜ₋₁)). Gate z decides how much of the old state to keep, r how much of the past to read.",
+    bptt:
+      "Backpropagation through time: the error of step t reaches hₜ and then travels the chain ∂hₜ/∂hₜ₋₁ = diag(φ′(hₜ₋₁))·W_hh. The BPTT window truncates the chain: a short window is cheap but carries less information back.",
+    gates:
+      "LSTM gates: f erases, i writes, o exposes. GRU: z keeps a share of the old state, r reads a share of the past. Gate values lie in [0; 1].",
+    cellState:
+      "The cell state c is stored almost linearly: cₜ = fₜ ⊙ cₜ₋₁ + iₜ ⊙ gₜ. While f stays near 1 the content of c survives; at f ≈ 0 the state is erased within a step.",
+    hiddenState:
+      "The hidden state h is what flows further into the network and to the output layer. Its norm shows how filled the state is; a zero norm means the network has forgotten the input.",
+    vanish:
+      "Vanishing gradient. The factor ∂hₜ/∂hₜ₋₁ = 1 − tanh²(hₜ₋₁) ≤ 1; at |h| > 0.7 it is already below 0.5, and over ten steps the product falls below 10⁻³. Causes: tanh saturation, long sequences, a large learning rate. Remedies: LSTM or GRU, a positive forget bias, gradient clipping, a smaller rate.",
+    clip:
+      "Gradient clipping: when the gradient norm exceeds the threshold the whole vector is scaled by threshold/norm. The direction is unchanged, the step size is bounded — protection against exploding gradients.",
+    adam:
+      "Adam keeps two estimates per weight: the moving average of the gradient m and the moving average of its square v. The step equals m/(√v + ε), which rescales every weight separately and needs little tuning.",
+    forgetBias:
+      "The forget bias is the initial value of b_f. With b_f = 1 the forget gate starts open and the gradient crosses the chain of c almost without decay. Usually 1.0 or 2.0 is used.",
+    window:
+      "The BPTT window is how many of the last steps take part in the backward pass. A window of 1 trains on the last step only (almost no memory); the full window gives the longest memory but costs more and may explode.",
+    wxh:
+      "W_xh holds the input weights: rows are hidden units, columns are inputs (the one-hot vector of a symbol). The matrix shows how every unit reads the current symbol.",
+    whh:
+      "W_hh holds the recurrent weights: rows and columns are hidden units. The diagonal continues a unit's own state, the far-off entries transfer information between units.",
+    horizon:
+      "The memory horizon is measured by perturbing the first input: when the sensitivity of the state drops below 5% of its initial value, the beginning of the sequence is already forgotten. RNNs forget quickly, LSTM with open forget gates far less.",
+    batch:
+      "A batch is how many sequences are accumulated before the weights are updated. A larger batch gives a smoother gradient but fewer updates and more memory.",
+    decay:
+      "Weight decay (L2) adds λ·W to the gradient. Weights shrink slightly, which usually helps on short data and smooths the loss curve.",
+    noise:
+      "Gradient noise adds a random value to the gradient. This is stochastic gradient descent: it helps to escape narrow minima but slows convergence.",
+    schedule:
+      "A cosine schedule lowers the learning rate smoothly: first the model searches the area, then the step shrinks and it settles in the minimum more precisely.",
+    softmax:
+      "The output layer: logits = W_y·h + b_y, probabilities = softmax(logits), the loss is the cross-entropy: −ln p(target symbol).",
+    mask:
+      "Some positions do not contribute to the loss (for instance before the delay k): their contribution is masked, otherwise the network would train to guess a target that is not set yet.",
+  },
+};
